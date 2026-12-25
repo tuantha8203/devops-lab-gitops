@@ -67,6 +67,7 @@ spec:
             pipelines:
               metrics:
                 receivers: [otlp]
+                processors: [memory_limiter]
                 exporters: [prometheus]
               # Trace có từ plan 19, log có từ plan 18.
               traces: null

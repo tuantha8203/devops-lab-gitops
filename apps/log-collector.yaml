@@ -1,0 +1,103 @@
+# Mỗi node một pod, đọc log của mọi container trên node đó rồi gửi vào Elasticsearch.
+# App chỉ việc in ra stdout, không cần biết log đi đâu.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: log-collector
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+    chart: opentelemetry-collector
+    targetRevision: 0.185.0
+    helm:
+      # Viết dạng chuỗi, không dùng valuesObject: Kubernetes sẽ lược mất các giá trị null ở dưới.
+      values: |
+        fullnameOverride: log-collector
+        mode: daemonset
+        image:
+          repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+        # Chỉ gửi đi, không nhận gì, nên không mở cổng nào.
+        ports:
+          otlp:
+            enabled: false
+          otlp-http:
+            enabled: false
+          jaeger-compact:
+            enabled: false
+          jaeger-thrift:
+            enabled: false
+          jaeger-grpc:
+            enabled: false
+          zipkin:
+            enabled: false
+        presets:
+          logsCollection:
+            enabled: true
+            # Nhớ đã đọc tới đâu, để khởi động lại không mất log cũng không gửi trùng.
+            storeCheckpoints: true
+          # Gắn tên pod, tên service, và phiên bản lấy từ tag của image.
+          kubernetesAttributes:
+            enabled: true
+        config:
+          processors:
+            # Log của app là JSON: tách thành từng trường để lọc được, ví dụ duration_ms > 1000.
+            # Chỉ làm với app của mình. Log của phần mềm khác giữ nguyên là một dòng chữ.
+            transform/app:
+              error_mode: ignore
+              log_statements:
+                - context: log
+                  conditions:
+                    - resource.attributes["k8s.namespace.name"] == "shop-prod" and IsMatch(log.body, "^\\{")
+                  statements:
+                    - merge_maps(log.attributes, ParseJSON(log.body), "upsert")
+                    - set(log.severity_text, log.attributes["level"]) where log.attributes["level"] != nil
+                    - set(log.severity_number, SEVERITY_NUMBER_DEBUG) where log.severity_text == "debug"
+                    - set(log.severity_number, SEVERITY_NUMBER_INFO) where log.severity_text == "info"
+                    - set(log.severity_number, SEVERITY_NUMBER_WARN) where log.severity_text == "warn"
+                    - set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "error"
+                    - set(log.severity_number, SEVERITY_NUMBER_FATAL) where log.severity_text == "fatal"
+                    - set(log.body, log.attributes["msg"]) where log.attributes["msg"] != nil
+                    # Đã có ở chỗ khác rồi, không lưu hai lần.
+                    - delete_matching_keys(log.attributes, "^(level|time|msg|service)$")
+          exporters:
+            elasticsearch:
+              endpoints: ["http://elasticsearch.logging.svc.cluster.local:9200"]
+          receivers:
+            otlp: null
+            jaeger: null
+            zipkin: null
+            prometheus: null
+          service:
+            pipelines:
+              logs:
+                receivers: [file_log]
+                processors: [memory_limiter, k8s_attributes, transform/app]
+                exporters: [elasticsearch]
+              metrics: null
+              traces: null
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: logging
+  syncPolicy:
+    automated:
+      # Ai sửa tay trên cluster thì tự đưa về đúng như Git.
+      selfHeal: true
+      # Xóa khỏi Git thì cũng xóa khỏi cluster.
+      prune: true
+    # Lần cài đầu, app có thể chạy trước khi database sẵn sàng, nên cho thử lại.
+    retry:
+      # Thử lại thì lấy commit mới nhất, để commit sửa lỗi hay git revert có tác dụng ngay.
+      refresh: true
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
