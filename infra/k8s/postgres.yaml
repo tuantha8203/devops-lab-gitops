@@ -1,0 +1,60 @@
+# Database trong pod chỉ để học. Production thật nên dùng database do nhà cung cấp quản lý.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: shop-prod
+spec:
+  # Headless: tên "db" trỏ thẳng tới pod, không qua cân bằng tải, vì chỉ có một pod database.
+  clusterIP: None
+  selector:
+    app: db
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: shop-prod
+  annotations:
+    # Lỡ xóa file này thì Argo CD không được xóa database theo.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: app
+            - name: POSTGRES_DB
+              value: app
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: shop-secrets
+                  key: POSTGRES_PASSWORD
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  # Volume nằm ngoài pod: xóa pod thì pod mới gắn lại đúng volume này.
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 1Gi

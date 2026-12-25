@@ -1,0 +1,10 @@
+# Địa chỉ ổn định đứng trước các pod: orders gọi http://payments:8081
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    app: {{ .Release.Name }}
+  ports:
+    - port: {{ .Values.port }}

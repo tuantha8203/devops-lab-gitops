@@ -1,0 +1,29 @@
+{{- if .Values.migration.enabled }}
+# Chạy xong Job này thì Helm mới cập nhật phần còn lại. Job lỗi thì dừng, bản cũ vẫn chạy.
+# Không dùng ConfigMap của chart: ở lần cài đầu, Job chạy trước khi ConfigMap được tạo.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migrate
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    # Giữ Job cũ lại để còn xem log, tới lần deploy sau mới xóa.
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-migrate
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: {{ .Values.image.repository }}:{{ required "thiếu image.tag" .Values.image.tag }}
+          command:
+            {{- toYaml .Values.migration.command | nindent 12 }}
+          {{- with .Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+{{- end }}

@@ -1,0 +1,35 @@
+# Giá trị chung cho mọi service. Phần riêng nằm ở values/<service>.yaml
+image:
+  repository: ""
+  tag: "" # commit SHA đầy đủ, bắt buộc phải có
+
+replicas: 2
+port: 8080
+
+# Biến môi trường thường, đưa vào ConfigMap. Giá trị phải để trong dấu nháy.
+config: {}
+
+# Biến môi trường lấy từ Secret, viết theo cú pháp env của Kubernetes.
+env: []
+
+resources:
+  # requests: phần được giữ chỗ khi xếp pod vào node.
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  # limits: quá CPU thì bị chạy chậm lại, quá bộ nhớ thì bị giết (OOMKilled).
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+# Bật thì service gọi được từ ngoài cluster, qua Gateway.
+route:
+  enabled: false
+  gateway: shop
+  hostname: ""
+  path: /
+
+# Bật thì chạy migration trước mỗi lần cài và nâng cấp. Dùng chung env ở trên.
+migration:
+  enabled: false
+  command: []

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: shop-service
+description: Chart dùng chung cho orders và payments. Tên release cũng là tên service.
+type: application
+version: 0.1.0

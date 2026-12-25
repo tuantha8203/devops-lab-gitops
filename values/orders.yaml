@@ -1,0 +1,35 @@
+image:
+  repository: ghcr.io/tuantha8203/devops-lab-orders
+  tag: b2f2000564d2f337cec1c819ff1f426a56539533
+
+port: 8080
+
+config:
+  LOG_LEVEL: info
+  PAYMENTS_URL: http://payments:8081
+  PAYMENTS_TIMEOUT_MS: "10000"
+  DB_POOL_MAX: "10"
+
+env:
+  - name: POSTGRES_PASSWORD
+    valueFrom:
+      secretKeyRef:
+        name: shop-secrets
+        key: POSTGRES_PASSWORD
+  # $(...) được Kubernetes thay bằng biến khai báo ở trên, nên mật khẩu không nằm trong file này.
+  - name: DATABASE_URL
+    value: postgres://app:$(POSTGRES_PASSWORD)@db:5432/app
+  - name: RECEIPT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: shop-secrets
+        key: RECEIPT_SECRET
+
+route:
+  enabled: true
+  hostname: shop.localhost
+  path: /orders
+
+migration:
+  enabled: true
+  command: ["node", "dist/migrate.js"]

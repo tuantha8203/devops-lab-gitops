@@ -1,0 +1,10 @@
+image:
+  repository: ghcr.io/tuantha8203/devops-lab-payments
+  tag: b2f2000564d2f337cec1c819ff1f426a56539533
+
+port: 8081
+
+config:
+  LOG_LEVEL: info
+  PARTNER_DELAY_MS: "0"
+  PARTNER_ERROR_RATE: "0"

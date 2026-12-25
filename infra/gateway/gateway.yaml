@@ -1,0 +1,60 @@
+# Cửa vào duy nhất của cluster. Cần cài Envoy Gateway trước, xem README.
+#
+# localhost:80 -> cổng 30080 của node -> Envoy -> HTTPRoute -> Service
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: envoy
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: shop
+  namespace: shop-prod
+spec:
+  gatewayClassName: envoy
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: shop
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      # Mặc định chỉ nhận HTTPRoute nằm cùng namespace với Gateway này.
+---
+# Phần riêng của Envoy Gateway: proxy chạy và mở cổng như thế nào.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: shop
+  namespace: shop-prod
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        # Trên cloud thì dùng LoadBalancer. kind không có, nên dùng NodePort.
+        type: NodePort
+        # Máy chỉ nối vào node control-plane, còn Envoy chạy ở worker, nên phải cho node
+        # này chuyển tiếp sang node khác. Mặc định (Local) sẽ làm rơi request.
+        externalTrafficPolicy: Cluster
+        patch:
+          type: StrategicMerge
+          value:
+            spec:
+              ports:
+                - port: 80
+                  # Phải trùng containerPort trong infra/kind/cluster.yaml ở repo devops-lab.
+                  nodePort: 30080
+      envoyDeployment:
+        container:
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 256Mi

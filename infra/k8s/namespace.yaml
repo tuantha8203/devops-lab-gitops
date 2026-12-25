@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-prod
+  annotations:
+    # Xóa namespace là mất cả database, nên lỡ xóa file này thì Argo CD cũng không được xóa theo.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false

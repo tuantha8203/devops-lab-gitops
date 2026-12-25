@@ -1,0 +1,31 @@
+# Ứng dụng gốc: theo dõi chính thư mục apps/ này. Thêm một file vào đây là có thêm một ứng dụng.
+# Chỉ file này phải apply bằng tay, một lần cho mỗi cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/tuantha8203/devops-lab-gitops.git
+    targetRevision: main
+    path: apps
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      # Ai sửa tay trên cluster thì tự đưa về đúng như Git.
+      selfHeal: true
+      # Xóa khỏi Git thì cũng xóa khỏi cluster.
+      prune: true
+    # Lần cài đầu, app có thể chạy trước khi database sẵn sàng, nên cho thử lại.
+    retry:
+      # Thử lại thì lấy commit mới nhất, để commit sửa lỗi hay git revert có tác dụng ngay.
+      refresh: true
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

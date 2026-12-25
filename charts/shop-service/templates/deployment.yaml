@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}
+      annotations:
+        # Đổi ConfigMap thì chuỗi này đổi theo, nhờ vậy pod được tạo lại để đọc cấu hình mới.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      containers:
+        - name: {{ .Release.Name }}
+          image: {{ .Values.image.repository }}:{{ required "thiếu image.tag" .Values.image.tag }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.port }}
+          # Khởi động xong chưa? Cho tối đa 60 giây (30 lần x 2 giây).
+          # Hai probe dưới chỉ bắt đầu chạy khi probe này đã qua.
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 2
+            failureThreshold: 30
+          # Process còn trả lời không? Thất bại 3 lần liền thì khởi động lại container.
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # Thất bại thì ngừng nhận request, KHÔNG khởi động lại.
+          # orders kiểm tra database tối đa 2 giây, nên ở đây phải chờ lâu hơn.
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            # Chờ cho cả cluster biết pod này sắp tắt và ngừng gửi request tới, rồi mới tắt app.
+            preStop:
+              sleep:
+                seconds: 5
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Release.Name }}
+          {{- with .Values.env }}
+          env:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}

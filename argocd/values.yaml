@@ -1,0 +1,7 @@
+# Cấu hình cài Argo CD, bản rút gọn cho nhẹ máy.
+dex: # đăng nhập qua Google, GitHub...
+  enabled: false
+notifications:
+  enabled: false
+applicationSet: # sinh nhiều ứng dụng tự động
+  replicas: 0

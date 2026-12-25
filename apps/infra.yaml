@@ -1,0 +1,32 @@
+# Database, namespace và Gateway: mọi file YAML trong infra/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: infra
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/tuantha8203/devops-lab-gitops.git
+    targetRevision: main
+    path: infra
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: shop-prod
+  syncPolicy:
+    automated:
+      # Ai sửa tay trên cluster thì tự đưa về đúng như Git.
+      selfHeal: true
+      # Xóa khỏi Git thì cũng xóa khỏi cluster.
+      prune: true
+    # Lần cài đầu, app có thể chạy trước khi database sẵn sàng, nên cho thử lại.
+    retry:
+      # Thử lại thì lấy commit mới nhất, để commit sửa lỗi hay git revert có tác dụng ngay.
+      refresh: true
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
