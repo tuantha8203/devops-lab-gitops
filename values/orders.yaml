@@ -8,7 +8,7 @@ config:
   LOG_LEVEL: info
   PAYMENTS_URL: http://payments:8081
   PAYMENTS_TIMEOUT_MS: "10000"
-  DB_POOL_MAX: "abc"
+  DB_POOL_MAX: "10"
 
 env:
   - name: POSTGRES_PASSWORD
