@@ -70,6 +70,28 @@ kubectl -n vault port-forward svc/vault 8200:8200        # rồi mở http://loc
 
 Đổi secret trong Vault thì khoảng một phút sau `orders` tự khởi động lại để nhận giá trị mới. Riêng `POSTGRES_PASSWORD` phải đổi cả trong database (`ALTER USER app PASSWORD ...`), chỉ đổi trong Vault thì `orders` không kết nối được nữa.
 
+## Xem số liệu
+
+```text
+orders, payments → OpenTelemetry Collector → Prometheus → Grafana
+```
+
+```bash
+kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
+```
+
+Mở http://localhost:3000, vào **Explore**, chọn nguồn **Prometheus**. Vài câu truy vấn hay dùng:
+
+| Muốn biết | PromQL |
+| --- | --- |
+| Số request mỗi giây | `sum by (job, http_route) (rate(http_server_request_duration_seconds_count[2m]))` |
+| Tỉ lệ lỗi 5xx | `sum by (job) (rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[2m])) / sum by (job) (rate(http_server_request_duration_seconds_count[2m]))` |
+| p95 của `POST /orders` | `histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job="orders", http_route="/orders", http_request_method="POST"}[2m])))` |
+| CPU của từng pod | `sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="shop-prod", container!=""}[2m]))` |
+| Tỉ lệ bị bóp CPU | `sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace="shop-prod"}[2m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace="shop-prod"}[2m]))` |
+
+Câu tính tỉ lệ lỗi không ra dòng nào nghĩa là chưa có lỗi 5xx nào. Prometheus chỉ giữ 3 ngày gần nhất.
+
 ## Giao diện Argo CD
 
 ```bash
