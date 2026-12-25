@@ -1,0 +1,95 @@
+# Nơi nhận số liệu của app. App chỉ biết địa chỉ này, sau này đổi nơi lưu thì không phải sửa app.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: otel-collector
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://open-telemetry.github.io/opentelemetry-helm-charts
+    chart: opentelemetry-collector
+    targetRevision: 0.185.0
+    helm:
+      # Viết dạng chuỗi, không dùng valuesObject: Kubernetes sẽ lược mất các giá trị null ở dưới.
+      values: |
+        fullnameOverride: otel-collector
+        mode: deployment
+        image:
+          repository: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 256Mi
+        ports:
+          prometheus:
+            enabled: true
+            containerPort: 8889
+            servicePort: 8889
+            protocol: TCP
+          # Tắt các cổng không dùng, chỉ để lại OTLP.
+          jaeger-compact:
+            enabled: false
+          jaeger-thrift:
+            enabled: false
+          jaeger-grpc:
+            enabled: false
+          zipkin:
+            enabled: false
+        # Bảo Prometheus vào đây lấy số liệu.
+        serviceMonitor:
+          enabled: true
+          metricsEndpoints:
+            - port: prometheus
+              # Giữ label job và instance của app, không thay bằng tên của Collector.
+              honorLabels: true
+              metricRelabelings:
+                # Prometheus tự gắn thông tin của pod Collector. Thay label pod bằng tên pod của app
+                # cho trùng với số liệu CPU, bộ nhớ, rồi bỏ những label còn lại.
+                - sourceLabels: [k8s_pod_name]
+                  targetLabel: pod
+                - regex: k8s_pod_name|container|endpoint|service|namespace
+                  action: labeldrop
+        config:
+          exporters:
+            prometheus:
+              endpoint: ${env:MY_POD_IP}:8889
+              # Pod đã tắt thì sau 2 phút không còn báo số liệu của nó nữa.
+              metric_expiration: 2m
+              without_scope_info: true
+              # Gắn tên pod vào mọi số liệu, nếu không số của các pod sẽ đè lên nhau.
+              resource_constant_labels:
+                included:
+                  - k8s.pod.name
+          service:
+            pipelines:
+              metrics:
+                receivers: [otlp]
+                exporters: [prometheus]
+              # Trace có từ plan 19, log có từ plan 18.
+              traces: null
+              logs: null
+          receivers:
+            jaeger: null
+            zipkin: null
+            prometheus: null
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
+      # CRD của Prometheus quá lớn cho cách apply thường.
+      - ServerSideApply=true
+    retry:
+      refresh: true
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

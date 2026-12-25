@@ -1,0 +1,104 @@
+# Prometheus lưu số liệu, Grafana để xem. Kèm hai thứ cho số liệu của cluster:
+# kubelet cho CPU, bộ nhớ từng pod; kube-state-metrics cho limit, số lần restart, OOMKilled.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: kube-prometheus-stack
+    targetRevision: 96.9.5
+    helm:
+      valuesObject:
+        fullnameOverride: monitoring
+        # Tự viết dashboard ở plan 20 và alert ở plan 21, không dùng bộ có sẵn.
+        defaultRules:
+          create: false
+        alertmanager:
+          enabled: false
+        # Không theo dõi các thành phần của control plane và phần cứng máy, cho nhẹ.
+        kubeApiServer:
+          enabled: false
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeEtcd:
+          enabled: false
+        kubeProxy:
+          enabled: false
+        coreDns:
+          enabled: false
+        nodeExporter:
+          enabled: false
+        prometheusOperator:
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 128Mi
+        kube-state-metrics:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+        prometheus:
+          prometheusSpec:
+            scrapeInterval: 15s
+            # Nhận mọi ServiceMonitor trong cluster, không chỉ những cái của chart này.
+            serviceMonitorSelectorNilUsesHelmValues: false
+            # Dữ liệu cũ hơn 3 ngày, hoặc phần vượt quá 4GB, thì tự xóa.
+            retention: 3d
+            retentionSize: 4GB
+            resources:
+              requests:
+                cpu: 100m
+                memory: 400Mi
+              limits:
+                memory: 1Gi
+            storageSpec:
+              volumeClaimTemplate:
+                spec:
+                  accessModes: ["ReadWriteOnce"]
+                  resources:
+                    requests:
+                      storage: 5Gi
+        grafana:
+          defaultDashboardsEnabled: false
+          # Chỉ mở bằng kubectl port-forward nên không bắt đăng nhập. Mở ra ngoài thì phải bỏ phần này.
+          grafana.ini:
+            auth.anonymous:
+              enabled: true
+              org_role: Editor
+            auth:
+              disable_login_form: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=true
+      # CRD của Prometheus quá lớn cho cách apply thường.
+      - ServerSideApply=true
+    retry:
+      refresh: true
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

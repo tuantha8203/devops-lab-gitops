@@ -12,6 +12,16 @@ config: {}
 # Biến môi trường lấy từ Secret, viết theo cú pháp env của Kubernetes.
 env: []
 
+# Cấu hình OpenTelemetry, dùng chung cho mọi service. Xóa địa chỉ Collector là app tắt hẳn phần này.
+otel:
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.monitoring.svc.cluster.local:4318
+  OTEL_EXPORTER_OTLP_TIMEOUT: "3000"
+  OTEL_METRIC_EXPORT_INTERVAL: "15000"
+  OTEL_METRIC_EXPORT_TIMEOUT: "5000"
+  # Collector chưa nhận trace và log.
+  OTEL_TRACES_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+
 resources:
   # requests: phần được giữ chỗ khi xếp pod vào node.
   requests:
