@@ -1,0 +1,87 @@
+# Nơi lưu log, và cả trace từ plan 19. Một node, chỉ để học: mất volume là mất log.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: logging
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: logging
+spec:
+  selector:
+    app: elasticsearch
+  ports:
+    - port: 9200
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: elasticsearch
+  namespace: logging
+spec:
+  serviceName: elasticsearch
+  replicas: 1
+  selector:
+    matchLabels:
+      app: elasticsearch
+  template:
+    metadata:
+      labels:
+        app: elasticsearch
+    spec:
+      # Volume phải thuộc về user chạy Elasticsearch (uid 1000).
+      securityContext:
+        fsGroup: 1000
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: elasticsearch
+          # Dừng ở 8.x: tài liệu Jaeger mới ghi hỗ trợ 7.x và 8.x.
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+          env:
+            - name: discovery.type
+              value: single-node
+            # Không có mật khẩu và TLS, vì chỉ gọi được từ trong cluster. Production thật phải bật.
+            - name: xpack.security.enabled
+              value: "false"
+            - name: xpack.ml.enabled
+              value: "false"
+            - name: ingest.geoip.downloader.enabled
+              value: "false"
+            # Mặc định Elasticsearch lấy nửa bộ nhớ của máy. Ghim lại cho nhẹ.
+            - name: ES_JAVA_OPTS
+              value: -Xms512m -Xmx512m
+          ports:
+            - name: http
+              containerPort: 9200
+          startupProbe:
+            httpGet:
+              path: /_cluster/health?local=true
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /_cluster/health?local=true
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              # Ngoài heap còn phần bộ nhớ riêng của Java và bộ đệm file.
+              memory: 1280Mi
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 5Gi

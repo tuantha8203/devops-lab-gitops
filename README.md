@@ -9,7 +9,7 @@ Code của app và cấu hình cluster kind nằm ở [devops-lab](https://githu
 | `apps/` | Khai báo cho Argo CD: có những ứng dụng nào, lấy từ thư mục nào |
 | `charts/shop-service/` | Helm chart dùng chung cho `orders` và `payments` |
 | `values/` | Phần riêng của từng service: tag image, số pod, cấu hình |
-| `infra/` | Namespace, PostgreSQL, Gateway, khai báo lấy secret từ Vault |
+| `infra/` | Namespace, PostgreSQL, Gateway, Elasticsearch, khai báo lấy secret từ Vault |
 | `argocd/` | Cấu hình cài Argo CD |
 | `scripts/` | Khởi tạo và mở khóa Vault |
 
@@ -91,6 +91,23 @@ Mở http://localhost:3000, vào **Explore**, chọn nguồn **Prometheus**. Và
 | Tỉ lệ bị bóp CPU | `sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace="shop-prod"}[2m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace="shop-prod"}[2m]))` |
 
 Câu tính tỉ lệ lỗi không ra dòng nào nghĩa là chưa có lỗi 5xx nào. Prometheus chỉ giữ 3 ngày gần nhất.
+
+## Xem log
+
+```text
+app in ra stdout → Collector trên mỗi node → Elasticsearch → Grafana
+```
+
+Trong Grafana, vào **Explore**, chọn nguồn **Elasticsearch**, chọn kiểu truy vấn **Logs**. Vài câu hay dùng:
+
+| Muốn tìm | Câu truy vấn |
+| --- | --- |
+| Request chậm hơn 1 giây | `attributes.duration_ms:>1000` |
+| Request bị lỗi 5xx của `orders` | `resource.attributes.service.name:orders AND attributes.status:>=500` |
+| Log lỗi của app | `resource.attributes.k8s.namespace.name:"shop-prod" AND severity_text:error` |
+| Mọi log của một pod, kể cả pod đã chết | `resource.attributes.k8s.pod.name:"<tên pod>"` |
+
+Log giữ ít nhất 3 ngày rồi tự xóa. Chỉ gom log của pod trên hai worker, không có control plane.
 
 ## Giao diện Argo CD
 

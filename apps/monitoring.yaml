@@ -71,6 +71,17 @@ spec:
                       storage: 5Gi
         grafana:
           defaultDashboardsEnabled: false
+          additionalDataSources:
+            - name: Elasticsearch
+              uid: elasticsearch
+              type: elasticsearch
+              access: proxy
+              url: http://elasticsearch.logging.svc.cluster.local:9200
+              jsonData:
+                index: logs-*
+                timeField: "@timestamp"
+                logMessageField: body.text
+                logLevelField: severity_text
           # Chỉ mở bằng kubectl port-forward nên không bắt đăng nhập. Mở ra ngoài thì phải bỏ phần này.
           grafana.ini:
             auth.anonymous:
