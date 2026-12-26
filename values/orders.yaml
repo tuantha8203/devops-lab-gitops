@@ -7,7 +7,7 @@ port: 8080
 config:
   LOG_LEVEL: info
   PAYMENTS_URL: http://payments:8081
-  PAYMENTS_TIMEOUT_MS: "10000"
+  PAYMENTS_TIMEOUT_MS: "1000"
   DB_POOL_MAX: "10"
 
 env:
