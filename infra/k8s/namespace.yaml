@@ -3,5 +3,7 @@ kind: Namespace
 metadata:
   name: shop-prod
   annotations:
+    # Phải có trước phần Vault, xem infra/vault/shop-secrets.yaml.
+    argocd.argoproj.io/sync-wave: "-1"
     # Xóa namespace là mất cả database, nên lỡ xóa file này thì Argo CD cũng không được xóa theo.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
