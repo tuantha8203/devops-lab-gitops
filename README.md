@@ -9,7 +9,7 @@ Code của app và cấu hình cluster kind nằm ở [devops-lab](https://githu
 | `apps/` | Khai báo cho Argo CD: có những ứng dụng nào, lấy từ thư mục nào |
 | `charts/shop-service/` | Helm chart dùng chung cho `orders` và `payments` |
 | `values/` | Phần riêng của từng service: tag image, số pod, cấu hình |
-| `infra/` | Namespace, PostgreSQL, Gateway, Elasticsearch, Jaeger, khai báo lấy secret từ Vault |
+| `infra/` | Namespace, PostgreSQL, Gateway, Elasticsearch, Jaeger, dashboard Grafana, khai báo lấy secret từ Vault |
 | `argocd/` | Cấu hình cài Argo CD |
 | `scripts/` | Khởi tạo và mở khóa Vault |
 
@@ -91,6 +91,17 @@ Mở http://localhost:3000, vào **Explore**, chọn nguồn **Prometheus**. Và
 | Tỉ lệ bị bóp CPU | `sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{namespace="shop-prod"}[2m])) / sum by (pod) (rate(container_cpu_cfs_periods_total{namespace="shop-prod"}[2m]))` |
 
 Câu tính tỉ lệ lỗi không ra dòng nào nghĩa là chưa có lỗi 5xx nào. Prometheus chỉ giữ 3 ngày gần nhất.
+
+## Xem dashboard
+
+Mở Grafana như ở trên, vào **Dashboards**, chọn **Shop** (hoặc mở thẳng http://localhost:3000/d/shop).
+
+- **Hàng 1, four golden signals:** user có ổn không? Xem độ trễ, lượng request, tỉ lệ lỗi 5xx và tài nguyên sắp đầy nhất.
+- **Hàng 2, USE:** nếu không ổn thì do đâu? Xem CPU, bộ nhớ và connection pool của từng pod.
+
+Dashboard nằm trong `infra/monitoring/dashboards/shop.yaml`, nên xóa pod Grafana vẫn còn. Muốn sửa thì sửa thử trên Grafana, xuất JSON rồi dán vào file đó và commit.
+
+Biểu đồ OOMKilled đứng yên ở 0 dù pod bị khởi động lại với mã thoát 137 thì kiểm tra giới hạn inotify của máy: hết inotify thì Kubernetes ghi lý do là `Error`, không phải `OOMKilled`.
 
 ## Xem log
 
