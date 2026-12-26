@@ -1,0 +1,25 @@
+# Jaeger không tự xóa trace cũ. Job này xóa những index cũ hơn 3 ngày.
+# Chạy mỗi giờ thay vì mỗi ngày, vì máy cá nhân không bật suốt, dễ lỡ giờ chạy.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: trace-retention
+  namespace: tracing
+spec:
+  schedule: "0 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: cleaner
+              image: jaegertracing/jaeger-es-index-cleaner:2.20.0
+              args: ["3", "http://elasticsearch.logging.svc.cluster.local:9200"]
+              resources:
+                limits:
+                  memory: 64Mi

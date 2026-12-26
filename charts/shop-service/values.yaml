@@ -18,8 +18,7 @@ otel:
   OTEL_EXPORTER_OTLP_TIMEOUT: "3000"
   OTEL_METRIC_EXPORT_INTERVAL: "15000"
   OTEL_METRIC_EXPORT_TIMEOUT: "5000"
-  # Collector chưa nhận trace và log.
-  OTEL_TRACES_EXPORTER: none
+  # Log in ra stdout, có Collector khác đọc.
   OTEL_LOGS_EXPORTER: none
 
 resources:
