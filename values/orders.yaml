@@ -1,6 +1,6 @@
 image:
   repository: ghcr.io/tuantha8203/devops-lab-orders
-  tag: befac0b59c9922e8263e310c4604cb092b0de5de
+  tag: fcc0ae82c5ad19019060ba919391925a2faa685a
 
 port: 8080
 
