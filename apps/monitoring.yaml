@@ -14,7 +14,7 @@ spec:
     helm:
       valuesObject:
         fullnameOverride: monitoring
-        # Tự viết dashboard ở plan 20 và alert ở plan 21, không dùng bộ có sẵn.
+        # Dashboard tự viết, và dự án này không làm alert, nên không dùng bộ có sẵn.
         defaultRules:
           create: false
         alertmanager:
