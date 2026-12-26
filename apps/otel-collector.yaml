@@ -1,4 +1,4 @@
-# Nơi nhận số liệu của app. App chỉ biết địa chỉ này, sau này đổi nơi lưu thì không phải sửa app.
+# Nơi nhận số liệu và trace của app. App chỉ biết địa chỉ này, sau này đổi nơi lưu thì không phải sửa app.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -54,6 +54,11 @@ spec:
                   action: labeldrop
         config:
           exporters:
+            otlp_grpc/jaeger:
+              endpoint: jaeger.tracing.svc.cluster.local:4317
+              # Đi trong cluster, không mã hóa.
+              tls:
+                insecure: true
             prometheus:
               endpoint: ${env:MY_POD_IP}:8889
               # Pod đã tắt thì sau 2 phút không còn báo số liệu của nó nữa.
@@ -69,8 +74,11 @@ spec:
                 receivers: [otlp]
                 processors: [memory_limiter]
                 exporters: [prometheus]
-              # Trace có từ plan 19, log có từ plan 18.
-              traces: null
+              traces:
+                receivers: [otlp]
+                processors: [memory_limiter]
+                exporters: [otlp_grpc/jaeger]
+              # Log đi đường khác, xem log-collector.yaml.
               logs: null
           receivers:
             jaeger: null

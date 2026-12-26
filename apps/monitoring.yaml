@@ -82,6 +82,26 @@ spec:
                 timeField: "@timestamp"
                 logMessageField: body.text
                 logLevelField: severity_text
+                # Bấm vào trace_id của một dòng log thì mở trace đó.
+                # Hai dấu $ để Grafana không hiểu nhầm là biến môi trường.
+                dataLinks:
+                  - field: trace_id
+                    url: $${__value.raw}
+                    urlDisplayLabel: Xem trace
+                    datasourceUid: jaeger
+            - name: Jaeger
+              uid: jaeger
+              type: jaeger
+              access: proxy
+              url: http://jaeger.tracing.svc.cluster.local:16686
+              jsonData:
+                # Từ một trace, tìm log của mọi service có cùng trace_id.
+                tracesToLogsV2:
+                  datasourceUid: elasticsearch
+                  spanStartTimeShift: -5m
+                  spanEndTimeShift: 5m
+                  customQuery: true
+                  query: trace_id:"$${__trace.traceId}"
           # Chỉ mở bằng kubectl port-forward nên không bắt đăng nhập. Mở ra ngoài thì phải bỏ phần này.
           grafana.ini:
             auth.anonymous:

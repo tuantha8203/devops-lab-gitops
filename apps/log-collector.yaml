@@ -65,8 +65,11 @@ spec:
                     - set(log.severity_number, SEVERITY_NUMBER_ERROR) where log.severity_text == "error"
                     - set(log.severity_number, SEVERITY_NUMBER_FATAL) where log.severity_text == "fatal"
                     - set(log.body, log.attributes["msg"]) where log.attributes["msg"] != nil
+                    # Đưa vào đúng ô chuẩn của log, để từ log mở được trace.
+                    - set(log.trace_id.string, log.attributes["trace_id"]) where log.attributes["trace_id"] != nil
+                    - set(log.span_id.string, log.attributes["span_id"]) where log.attributes["span_id"] != nil
                     # Đã có ở chỗ khác rồi, không lưu hai lần.
-                    - delete_matching_keys(log.attributes, "^(level|time|msg|service)$")
+                    - delete_matching_keys(log.attributes, "^(level|time|msg|service|trace_id|span_id)$")
           exporters:
             elasticsearch:
               endpoints: ["http://elasticsearch.logging.svc.cluster.local:9200"]

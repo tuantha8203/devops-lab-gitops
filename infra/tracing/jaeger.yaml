@@ -1,0 +1,118 @@
+# Nhận trace từ Collector, lưu vào Elasticsearch, và cho Grafana đọc lại.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tracing
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jaeger
+  namespace: tracing
+data:
+  config.yaml: |
+    service:
+      extensions: [healthcheckv2, jaeger_storage, jaeger_query]
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [batch]
+          exporters: [jaeger_storage_exporter]
+    extensions:
+      healthcheckv2:
+        use_v2: true
+        http:
+          endpoint: 0.0.0.0:13133
+      jaeger_query:
+        storage:
+          traces: main
+        http:
+          endpoint: 0.0.0.0:16686
+      jaeger_storage:
+        backends:
+          main:
+            elasticsearch:
+              server_urls: ["http://elasticsearch.logging.svc.cluster.local:9200"]
+              # Mỗi ngày một index, để xóa trace cũ chỉ là xóa cả index.
+              # Một node nên không có bản sao, dữ liệu ít nên một shard là đủ.
+              indices:
+                spans: &index
+                  shards: 1
+                  replicas: 0
+                services: *index
+                dependencies: *index
+                sampling: *index
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+    processors:
+      batch:
+    exporters:
+      jaeger_storage_exporter:
+        trace_storage: main
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: tracing
+spec:
+  selector:
+    app: jaeger
+  ports:
+    - name: otlp
+      port: 4317
+    - name: http
+      port: 16686
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: tracing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jaeger
+  template:
+    metadata:
+      labels:
+        app: jaeger
+    spec:
+      containers:
+        - name: jaeger
+          # Dừng ở 2.20: từ 2.21 Jaeger bỏ API cũ mà Grafana 13 vẫn đang dùng để đọc trace.
+          image: jaegertracing/jaeger:2.20.0
+          args: ["--config", "/etc/jaeger/config.yaml"]
+          env:
+            # Jaeger mặc định tự ghi trace của chính nó, lẫn vào trace của app.
+            - name: OTEL_TRACES_SAMPLER
+              value: always_off
+          ports:
+            - name: otlp
+              containerPort: 4317
+            - name: http
+              containerPort: 16686
+            - name: health
+              containerPort: 13133
+          # Elasticsearch chưa lên thì Jaeger tự thoát, Kubernetes sẽ chạy lại cho tới khi được.
+          readinessProbe:
+            httpGet:
+              path: /status
+              port: health
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/jaeger
+      volumes:
+        - name: config
+          configMap:
+            name: jaeger

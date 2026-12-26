@@ -9,7 +9,7 @@ Code của app và cấu hình cluster kind nằm ở [devops-lab](https://githu
 | `apps/` | Khai báo cho Argo CD: có những ứng dụng nào, lấy từ thư mục nào |
 | `charts/shop-service/` | Helm chart dùng chung cho `orders` và `payments` |
 | `values/` | Phần riêng của từng service: tag image, số pod, cấu hình |
-| `infra/` | Namespace, PostgreSQL, Gateway, Elasticsearch, khai báo lấy secret từ Vault |
+| `infra/` | Namespace, PostgreSQL, Gateway, Elasticsearch, Jaeger, khai báo lấy secret từ Vault |
 | `argocd/` | Cấu hình cài Argo CD |
 | `scripts/` | Khởi tạo và mở khóa Vault |
 
@@ -108,6 +108,22 @@ Trong Grafana, vào **Explore**, chọn nguồn **Elasticsearch**, chọn kiểu
 | Mọi log của một pod, kể cả pod đã chết | `resource.attributes.k8s.pod.name:"<tên pod>"` |
 
 Log giữ ít nhất 3 ngày rồi tự xóa. Chỉ gom log của pod trên hai worker, không có control plane.
+
+## Xem trace
+
+```text
+orders, payments → OpenTelemetry Collector → Jaeger → Elasticsearch
+                                               ↑
+                                            Grafana
+```
+
+Một trace cho thấy thời gian của một request nằm ở đâu: `orders`, `payments`, đối tác hay database.
+
+- **Từ log sang trace:** mở một dòng log của app, bấm **Xem trace** ở trường `trace_id`.
+- **Từ trace sang log:** bấm **Related logs** trong trace, ra log của mọi service trong request đó.
+- **Tìm trace chậm:** vào **Explore**, chọn nguồn **Jaeger**, kiểu **Search**, chọn service `orders` và đặt **Min Duration**, ví dụ `1s`.
+
+Trace giữ khoảng 3 ngày rồi tự xóa.
 
 ## Giao diện Argo CD
 
