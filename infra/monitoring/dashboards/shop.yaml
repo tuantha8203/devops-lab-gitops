@@ -830,7 +830,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max by (container) (rate(container_cpu_usage_seconds_total{namespace=\"shop-prod\", container=~\"$service\"}[$__rate_interval]) / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"cpu\"})",
+              "expr": "max by (container) (sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"shop-prod\", container=~\"$service\"}[$__rate_interval])) / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"cpu\"})",
               "legendFormat": "CPU {{container}}"
             },
             {
@@ -839,7 +839,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "max by (container) (container_memory_working_set_bytes{namespace=\"shop-prod\", container=~\"$service\"} / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"memory\"})",
+              "expr": "max by (container) (max by (pod, container) (container_memory_working_set_bytes{namespace=\"shop-prod\", container=~\"$service\"}) / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"memory\"})",
               "legendFormat": "Bộ nhớ {{container}}"
             },
             {
@@ -933,7 +933,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=\"shop-prod\", container=~\"$service\"}[$__rate_interval]) / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"cpu\"})",
+              "expr": "sum by (pod) (sum by (pod, container) (rate(container_cpu_usage_seconds_total{namespace=\"shop-prod\", container=~\"$service\"}[$__rate_interval])) / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"cpu\"})",
               "legendFormat": "{{pod}}"
             }
           ]
@@ -1062,7 +1062,7 @@ data:
                 "type": "prometheus",
                 "uid": "prometheus"
               },
-              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=\"shop-prod\", container=~\"$service\"} / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"memory\"})",
+              "expr": "sum by (pod) (max by (pod, container) (container_memory_working_set_bytes{namespace=\"shop-prod\", container=~\"$service\"}) / on (pod, container) kube_pod_container_resource_limits{namespace=\"shop-prod\", container=~\"$service\", resource=\"memory\"})",
               "legendFormat": "{{pod}}"
             }
           ]
