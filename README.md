@@ -19,6 +19,19 @@ Sửa file, commit và đưa vào `main`. Argo CD kiểm tra Git vài phút mộ
 
 Muốn quay về bản cũ thì `git revert` commit đó. Migration đã chạy trong database thì **không** được hoàn tác theo.
 
+## Tự thêm bớt pod
+
+`orders` có HPA: 2 pod lúc bình thường, tối đa 6 pod khi CPU trung bình vượt 60% **requests**. Chỉnh ở mục `autoscaling` trong `values/orders.yaml`. `payments` luôn chạy đúng số pod ghi ở `replicas`.
+
+```bash
+kubectl -n shop-prod get hpa
+kubectl top pods -n shop-prod
+```
+
+- Service nào bật `autoscaling` thì chart không ghi `replicas` nữa, để Argo CD không kéo số pod về như trong Git.
+- Lúc mới bật cho một service đang chạy, số pod tụt xuống 1 trong vài giây rồi HPA đưa về 2. Chỉ xảy ra một lần, nhưng nên làm lúc ít khách.
+- Tăng `maxReplicas` hay `DB_POOL_MAX` thì phải tính lại tổng số kết nối tới database, cách tính ghi ngay trong file đó.
+
 ## Dựng từ đầu
 
 Cần một cluster đã tạo theo README của `devops-lab`. Chạy trong thư mục của repo này:
@@ -97,7 +110,7 @@ Câu tính tỉ lệ lỗi không ra dòng nào nghĩa là chưa có lỗi 5xx n
 Mở Grafana như ở trên, vào **Dashboards**, chọn **Shop** (hoặc mở thẳng http://localhost:3000/d/shop).
 
 - **Hàng 1, four golden signals:** user có ổn không? Xem độ trễ, lượng request, tỉ lệ lỗi 5xx và tài nguyên sắp đầy nhất.
-- **Hàng 2, USE:** nếu không ổn thì do đâu? Xem CPU, bộ nhớ và connection pool của từng pod.
+- **Hàng 2, USE:** nếu không ổn thì do đâu? Xem CPU, bộ nhớ, connection pool của từng pod, và số pod đang chạy.
 
 Dashboard nằm trong `infra/monitoring/dashboards/shop.yaml`, nên xóa pod Grafana vẫn còn. Muốn sửa thì sửa thử trên Grafana, xuất JSON rồi dán vào file đó và commit.
 

@@ -1,0 +1,38 @@
+# Cho Kubernetes biết mỗi pod đang dùng bao nhiêu CPU và bộ nhớ. HPA cần cái này,
+# và nhờ nó mà chạy được "kubectl top". Không lưu lịch sử, việc đó là của Prometheus.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: metrics-server
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://kubernetes-sigs.github.io/metrics-server/
+    chart: metrics-server
+    targetRevision: 3.14.0
+    helm:
+      valuesObject:
+        args:
+          # Chứng chỉ của kubelet trên kind là tự ký. Cluster thật thì không nên dùng cờ này.
+          - --kubelet-insecure-tls
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            memory: 128Mi
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kube-system
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    retry:
+      refresh: true
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
