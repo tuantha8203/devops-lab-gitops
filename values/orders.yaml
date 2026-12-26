@@ -4,6 +4,12 @@ image:
 
 port: 8080
 
+# Mỗi pod mở tối đa DB_POOL_MAX + 1 kết nối, database nhận tối đa 100.
+# 6 pod, cộng 2 pod dư lúc đang cập nhật, là 8 x 11 = 88. Tăng một trong hai số thì tính lại.
+autoscaling:
+  enabled: true
+  maxReplicas: 6
+
 config:
   LOG_LEVEL: info
   PAYMENTS_URL: http://payments:8081
